@@ -1,0 +1,17 @@
+SPECTRA-ZK PHOTO TAMPERING TEST REPORT
+==============================================================
+1. FILE: real_photo.png
+   VERDICT           : PASSED
+   TAMPERING CATEGORY: Untampered Physical Camera Capture
+   METRICS           : 2D-DFT=3.45, Kurtosis=3.11
+   ZK PROOF          : cmos_liveness.zkproof (1472 bytes, proved in 1 ms, verified in 1 ms)
+
+2. FILE: ai_edited.png
+   VERDICT           : REJECTED
+   TAMPERING CATEGORY: AI-Generated / AI-Inpainted Synthetic Media
+   METRICS           : 2D-DFT=4.20, Kurtosis=26.84
+
+3. FILE: screen_photo.png
+   VERDICT           : REJECTED
+   TAMPERING CATEGORY: Screen Re-Capture Spoof (Photo Taken of a Display Monitor)
+   METRICS           : 2D-DFT=10.15, Kurtosis=4.40

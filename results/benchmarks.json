@@ -1,0 +1,29 @@
+{
+  "real_photo_test": {
+    "file": "real_photo.png",
+    "is_authentic_3d_capture": true,
+    "category_code": "AUTHENTIC_CAMERA_CAPTURE",
+    "tampering_category": "Untampered Physical Camera Capture",
+    "fft_periodic_spike_ratio": 3.45,
+    "sensor_shot_noise_kurtosis": 3.105630667300961,
+    "prove_ms": 1,
+    "verify_ms": 1,
+    "proof_bytes": 1472
+  },
+  "ai_photo_test": {
+    "file": "ai_edited.png",
+    "is_authentic_3d_capture": false,
+    "category_code": "AI_GENERATED_OR_EDITED",
+    "tampering_category": "AI-Generated / AI-Inpainted Synthetic Media",
+    "fft_periodic_spike_ratio": 4.2,
+    "sensor_shot_noise_kurtosis": 26.84
+  },
+  "screen_photo_test": {
+    "file": "screen_photo.png",
+    "is_authentic_3d_capture": false,
+    "category_code": "SCREEN_RECAPTURE_SPOOF",
+    "tampering_category": "Screen Re-Capture Spoof (Photo Taken of a Display Monitor)",
+    "fft_periodic_spike_ratio": 10.149718320369157,
+    "sensor_shot_noise_kurtosis": 4.396636779058983
+  }
+}
