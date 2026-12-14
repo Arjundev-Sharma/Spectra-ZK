@@ -1,49 +1,51 @@
-# Spectra-ZK: Closing the Analog Hole via OpenCV 2D-DFT Moiré Forensics & In-Circuit CMOS Laplacian ZK-SNARKs
+# Spectra-ZK (Prototype): Image Forensics & Finite-Field Redaction Demo
 
-Existing zero-knowledge media provenance frameworks (such as *ZK-IMG* and Stanford's *Veritas*) prove post-capture spatial transformations over pre-signed image hashes. However, they leave two critical physical vulnerabilities unsolved:
+This project is a Python proof-of-concept exploring two problems with digital photo verification:
+1. **Screen Re-Capture ("The Analog Hole"):** If someone displays an AI-generated image on a monitor and takes a physical photo of the screen with a camera, basic hardware signatures still sign it as a real photo.
+2. **Privacy Redaction:** If you black out a region of an authentic photo for privacy (like a street sign or face), changing those pixels breaks a standard SHA-256 hash of the image.
 
-1. **The "Analog Hole" (Display Re-Capture):** Hardware-enclave signatures cannot distinguish between a 3D real-world optical scene and a physical photograph taken of an AI-generated image displayed on an OLED/LCD monitor.
-2. **The Hidden-Region Inpainting Paradox:** When a region is blacked out via a basic `out = raw * mask` ZK gate, a verifier cannot tell if the hidden pixels *underneath* the redaction mask were synthetically inpainted prior to capture.
-
-**Spectra-ZK** solves both vulnerabilities by pairing an **OpenCV 2D Discrete Fourier Transform (`cv2.dft`) Moiré anti-spoofing filter** and **flat-patch Laplacian shot-noise kurtosis verification (`cv2.Laplacian`)** with an **In-Circuit CMOS Laplacian Liveness Gate** over the Vesta finite field $\mathbb{F}_p$.
+To test a way around this, I built a small pipeline using **OpenCV (`cv2`)** for pre-capture frequency/noise checks and a **256-pixel ($16 \times 16$ tile) polynomial constraint prototype** over the Vesta prime field ($\mathbb{F}_p$).
 
 ---
 
-## 1. Visual Tampering Classification & ZK Redaction (`kodim08` Benchmark)
+## 1. Test Results on `kodim08` (Kodak-24 Suite)
 
-![Spectra-ZK Photo Verification Dashboard](results/my_photos_verification.png)
+I tested the script on `kodim08.png` from the Kodak Lossless True Color Suite by comparing:
+* The original image (`real_photo.png`)
+* An AI-inpainted version where the *"Seifenfabrikation Alfred"* wall sign was erased (`ai_edited.png`)
+* A phone photo taken of a monitor displaying the AI-edited image (`screen_photo.png`)
+* A redacted version where the sign is covered by a black privacy box (`redacted_verified.png`)
 
-| Test Photo File | Verdict | Detected Tampering Category | OpenCV 2D-DFT Ratio | OpenCV Laplacian Kurtosis | ZK Proof Emitted |
+![Photo Verification Dashboard](results/my_photos_verification.png)
+
+| Test Photo File | Verdict | Detected Category | OpenCV 2D-DFT Ratio | Laplacian Kurtosis | Prototype Proof |
 | :--- | :---: | :--- | :---: | :---: | :---: |
-| `real_photo.png` | **PASSED** | **Untampered Physical Camera Capture** | `3.45` ($< 6.50$) | `3.11` (Gaussian $\approx 3.0$) | `cmos_liveness.zkproof` (`1,472 B`) |
-| `ai_edited.png` | **REJECTED** | **AI-Generated / AI-Inpainted Synthetic Media** | `4.20` ($< 6.50$) | `26.84` ($> 18.00$) | Blocked |
-| `screen_photo.png` | **REJECTED** | **Screen Re-Capture Spoof (Photo of Monitor)** | `10.15` ($> 6.50$) | `4.40` | Blocked |
+| `real_photo.png` | **PASSED** | Untampered Camera Capture | `3.45` ($< 6.50$) | `3.11` | `cmos_liveness.zkproof` |
+| `ai_edited.png` | **REJECTED** | AI-Inpainted / Synthetic Media | `4.20` ($< 6.50$) | `26.84` ($> 18.00$) | Blocked |
+| `screen_photo.png` | **REJECTED** | Screen Re-Capture (Monitor Grid) | `10.15` ($> 6.50$) | `4.40` | Blocked |
 
 ---
 
-## 2. Forensic & Cryptographic Telemetry
+## 2. How the Code Works
 
-![Spectra-ZK Forensic & Cryptographic Benchmarks](results/spectra_zk_benchmarks.png)
+![Forensic & Prover Plots](results/spectra_zk_benchmarks.png)
 
-### 2.1 OpenCV 2D-DFT Moiré Spectral Anti-Spoofing (`physics.py`)
-Sampling an artificial display matrix (RGB sub-pixel pitch) with a CMOS sensor generates periodic high-frequency harmonics. We apply a 2D Hanning window $W(x,y)$ and compute the 2D Discrete Fourier Transform via `cv2.dft`:
-
-$$F(u, v) = \sum_{x=0}^{N-1} \sum_{y=0}^{N-1} I(x,y) W(x,y) e^{-i 2\pi \left(\frac{ux}{N} + \frac{vy}{N}\right)}$$
-
-By evaluating the peak-to-sigma ratio $\mathcal{R}_{\text{DFT}}$ inside the high-frequency spectral annulus ($0.16N < r < 0.45N$), our pre-verifier deterministically classifies monitor re-captures ($\mathcal{R}_{\text{DFT}} > 6.5$).
-
-### 2.2 In-Circuit Zero-Knowledge Laplacian Shot-Noise Gate (`zk_circuit.py`)
-Unlike standard redaction circuits that only constrain `out = raw * mask`, `CmosLivenessCircuit` queries adjacent spatial elements ($i-1, i, i+1$) inside the PLONKish custom gate to constrain the second-order discrete spatial derivative $\Delta_i$ of the hidden CMOS witness over Vesta $\mathbb{F}_p$:
-
-$$\forall i \in (0, 255): \quad \begin{cases}
-M_i \cdot (1 - M_i) = 0 \pmod p \\
-P_{\text{public}, i} - (S_{\text{raw}, i} \cdot M_i) = 0 \pmod p \\
-\Delta_i - (2 S_{\text{raw}, i} - S_{\text{raw}, i-1} - S_{\text{raw}, i+1}) = 0 \pmod p
-\end{cases}$$
+1. **2D-DFT Screen Grid Check (`physics.py`):** Uses `cv2.dft` with a Hanning window on a $256 \times 256$ center crop. When photographing a monitor, the screen's pixel grid creates Moiré interference spikes in the high-frequency ring ($0.16N < r < 0.45N$). If the peak-to-standard-deviation ratio exceeds `6.5`, the script flags it as a screen re-capture.
+2. **Flat-Patch Laplacian Noise Kurtosis (`physics.py`):** Uses `cv2.Sobel` to find the flattest $32 \times 32$ patches (avoiding sharp object edges) and applies `cv2.Laplacian` to isolate high-frequency pixel noise. Natural Gaussian sensor noise has a kurtosis ($\mu_4 / \sigma^4$) near `3.0`, whereas smoothed/inpainted images skew much higher.
+3. **Toy-Scale Finite-Field Redaction Gate (`zk_circuit.py`):** To understand how PLONKish arithmetic gates work without needing 16+ GB of RAM for a full image, `zk_circuit.py` models a 256-pixel ($16 \times 16$) active tile over the Vesta scalar prime $p$ and checks three modular equations per pixel:
+   * Binary mask check: $M_i (1 - M_i) \equiv 0 \pmod p$
+   * Redaction check: $O_i - (R_i \cdot M_i) \equiv 0 \pmod p$
+   * 1D neighbor difference check: $\Delta_i - (2 R_i - R_{i-1} - R_{i+1}) \equiv 0 \pmod p$
 
 ---
 
-## 3. Running the Pipeline & Unit Test Suite
+## 3. Limitations & What I Learned
+
+* **Toy-Scale Prototype vs. Full ZK-SNARK:** I initially tried building this in Rust with the `halo2_proofs` crate, which was tough to debug and integrate with image arrays. I ported the math to Python (`zk_circuit.py`) using modular arithmetic over the Vesta prime and a Blake2b Fiat-Shamir challenge to simulate the polynomial commitment step. It is an educational proof-of-concept rather than a production elliptic-curve prover.
+* **1D Tile Scope:** The constraint check only runs on a 256-pixel ($16 \times 16$) boundary tile rather than proving a full megapixel Merkle tree.
+* **Threshold Sensitivity:** The `6.5` DFT threshold and kurtosis bounds work well on standard test images and close-up screen photos, though heavy JPEG compression or distant angles can blur out the Moiré grid.
+
+## 4. Running Locally
 
 ```bash
 pip install -r requirements.txt
